@@ -506,6 +506,52 @@ Site down? service (`systemctl status`) → port (`ss -tlnp`) → inside (`curl 
 | `git clone URL` | download a repo with its whole history |
 | `shellcheck script.sh` | lint a bash script before running it; no output = no problems. SC2086 = quote your variables `"$var"` |
 
+## Git branches and merge conflicts (Day 30)
+
+A **branch is a label** on a commit. `HEAD` = the label I'm on. A commit moves only the label `HEAD` is on.
+
+| Command | Meaning |
+|---|---|
+| `git branch` | list branches; `*` = where I am |
+| `git switch -c feature` | create a branch **here** and move to it (= `git branch feature` + `git checkout feature`) |
+| `git switch main` | move to `main`; files in the folder change to that branch's snapshot — commit first (`working tree clean`) |
+| `git merge feature` | bring `feature` **into the branch I'm on** |
+| `git log --oneline --graph --all` | all branches as a tree; read bottom-up; `\|/` = split, `\|\` = join; `-5` = last 5 only |
+| `git commit -am "msg"` | add **tracked** files and commit in one step (new files still need `git add`) |
+
+**Fast-forward vs merge commit**
+- `Fast-forward`: the branch I'm on is an ancestor of the other one (walking back from `feature` reaches me) → Git just moves my label, no new commit.
+- `Merge made by the 'ort' strategy`: the branches diverged → Git makes a **merge commit** with two parents. Commit message editor opens: nano `Ctrl+X`, vim `:wq`.
+
+**Merge conflict** = both branches changed **the same lines** of a file. Different lines (even in the same file) merge automatically.
+
+```
+<<<<<<< HEAD
+my branch's version (the one I'm on)
+=======
+the incoming branch's version
+>>>>>>> feature
+```
+
+Steps:
+1. `git status` → `both modified: <file>`
+2. edit the file to the final content; delete the **whole** marker lines (the words `HEAD` / `feature` too)
+3. check: `grep -n '<<<<<<<\|=======\|>>>>>>>' <file>` (no output) **and** read the whole file with `cat`
+4. `git add <file>` (= "resolved") → `git status` shows `All conflicts fixed but you are still merging`
+5. `git commit -m "Merge feature: keep port 8080"` — say what was kept, not just "choose feature"
+
+Undo: `git merge --abort` → back to before the merge (`working tree clean`). Use it when the conflict is a mess or it's the wrong branch.
+
+Fix a mistake before it's committed / pushed:
+
+| Where it is | Fix |
+|---|---|
+| changed, not added (red) | edit again; or `git restore f` (⚠️ throws the change away) |
+| added, not committed (green) | edit again + `git add f`; or `git restore --staged f` to un-add |
+| committed, **not pushed** | edit, `git add f`, `git commit --amend` (rewrites the last commit) |
+
+Stuck: [git-flight-rules (中文)](https://github.com/k88hudson/git-flight-rules/blob/master/README_zh-CN.md).
+
 ## Day 14 quiz and troubleshooting
 
 Quiz 6/20 (closed book). Full record of the 5 failure scenarios: [handbook Appendix A](handbook/appendix-a-troubleshooting.md).

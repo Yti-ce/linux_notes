@@ -1,6 +1,6 @@
 # Appendix A — Troubleshooting record
 
-Failures I caused on purpose and then fixed: five Linux ones on **Day 14** (2026-11-17, A.1–A.5) and four network ones on **Day 25** (2026-11-23, A.7–A.10). **Part 2** (Day 26) is the bottom-up network checklist (A.12) and a wrong-gateway drill (A.13); A.15 (Day 27) is a 502 behind the reverse proxy, with refused vs unreachable vs timeout. A.16 (Day 28) is a stopped local DNS resolver on the rebuilt server; A.17 (Day 29) is a full disk hidden in a dot-directory. The chapters are organised by *what I learned*; this appendix is organised by *what broke*, so it is the place to start when something is wrong.
+Failures I caused on purpose and then fixed: five Linux ones on **Day 14** (2026-11-17, A.1–A.5) and four network ones on **Day 25** (2026-11-23, A.7–A.10). **Part 2** (Day 26) is the bottom-up network checklist (A.12) and a wrong-gateway drill (A.13); A.15 (Day 27) is a 502 behind the reverse proxy, with refused vs unreachable vs timeout. A.16 (Day 28) is a stopped local DNS resolver on the rebuilt server; A.17 (Day 29) is a full disk hidden in a dot-directory; A.18 (Day 30) is a cron job that failed silently on two permissions. The chapters are organised by *what I learned*; this appendix is organised by *what broke*, so it is the place to start when something is wrong.
 
 ## A.0 Symptom → first command
 
@@ -11,7 +11,7 @@ Failures I caused on purpose and then fixed: five Linux ones on **Day 14** (2026
 | disk almost full | `df -h /` | `sudo du -sh /* 2>/dev/null \| sort -h`, go one level deeper each time; `sudo ls -lah <dir>` for hidden files ([A.2](#a2-disk-almost-full), [A.17](#a17-disk-100-full-hidden-directory)); subdirs add up to much less than the parent = hidden files |
 | `Permission denied` for a user | reproduce as that user: `sudo -u <user> touch <path>` | `ls -ld <dir>` (the directory itself), `id <user>` ([A.3](#a3-shared-directory-permission-denied)) |
 | `Address already in use` | `sudo ss -tlnp \| grep :<port>` | `sudo kill <PID>`, start the service again |
-| cron job does nothing | `sudo journalctl -u cron --since "10 min ago"` | run the script by hand **as the same user**, `ls -l` the script ([A.5](#a5-cron-job-never-produces-output)) |
+| cron job does nothing | `sudo journalctl -u cron --since "10 min ago"` | run the script by hand **as the same user** (no `sudo`), `ls -l` the script, `ls -ld` the log directory ([A.5](#a5-cron-job-never-produces-output), [A.18](#a18-cron-job-writes-nothing-missing-x-and-root-owned-log-directory)) |
 | a NIC's IP doesn't answer, other NICs fine | `ip -br addr` | IP wrong → `/etc/netplan/*.yaml` → `sudo netplan try` ([A.7](#a7-second-nic-unreachable-wrong-ip-in-netplan)) |
 | `Connection refused` | `sudo ss -tlnp \| grep ':<port> '` | nobody listening → `systemctl status` → `journalctl -u` / `sudo sshd -t` ([A.8](#a8-ssh-connection-refused-typo-in-sshd-config)) |
 | timeout, service fine inside | `sudo ufw status numbered` | rule order, first match wins ([A.9](#a9-website-times-out-from-one-machine-ufw-rule-order)) |
@@ -471,3 +471,27 @@ DNS (`192.168.207.2`) is on my own subnet, so with a wrong gateway names still r
 - `/dev` is device files, not disk usage — start from `sudo du -sh /* 2>/dev/null | sort -h` instead of guessing a directory.
 - Before `rm` on a real server: `ls` the exact path first, and find out whose file it is. Linux has no recycle bin. (I forgot the `ls` this time.)
 - A normal user hits `No space left` first; root still has ~5% reserved blocks, which is why `sudo` commands may keep working a little longer.
+
+## A.18 cron job writes nothing (missing x and root-owned log directory)
+
+*Day 30 (2026-12-03), on `rebuild`.* Broken by a setup script I did not read; I only saw the symptom.
+
+**Symptom:** a cron job should append `<time> alive` to `/var/log/heartbeat/beat.log` every minute, but the file never appears. No error anywhere obvious — cron does not show a script's errors on screen.
+
+| Question | Command | Saw | Conclusion |
+|---|---|---|---|
+| is the job there? | `crontab -l` | `* * * * * /usr/local/bin/heartbeat.sh` | job exists; the log path is inside the script, not in the crontab |
+| what does the script do? | `cat /usr/local/bin/heartbeat.sh` | `echo ... >> /var/log/heartbeat/beat.log` | script content is fine |
+| does it run **as cron's user**? | `/usr/local/bin/heartbeat.sh` (no sudo) | `-bash: ...: Permission denied` | it can't even start |
+| why even with sudo? | `ls -l /usr/local/bin/heartbeat.sh` | `-rw-r--r-- root root` | nobody has `x`, not even root → `sudo chmod 755` |
+| run again, same user | `/usr/local/bin/heartbeat.sh` | `line 2: /var/log/heartbeat/beat.log: Permission denied` | it starts now; the **write** fails (the error moved) |
+| who may write? | `ls -l` the file, `ls -ld /var/log/heartbeat` | both `root root`, `rw-r--r--` / `rwxr-xr-x` | admin123 is "others", no `w` → `sudo chown -R admin123:admin123 /var/log/heartbeat` |
+| fixed by cron? | `tail -f /var/log/heartbeat/beat.log` | a new line at `hh:mm:01` every minute | ✅ (lines at odd seconds were my manual runs) |
+
+**Lessons**
+- **A script has no identity of its own** — it runs as whoever started it. A cron job runs as the **owner of the crontab** (`crontab -l` as admin123 → admin123), not as root.
+- Two checks, both for that user: `x` on the script to run it; `w` on the log file to append — or `w` on the **directory** if the file has to be created (e.g. after logrotate).
+- Reproduce as the same user, without `sudo`. `sudo` made it "work" and created `beat.log` as root, which proved nothing about cron.
+- When the error message moves (`-bash: script` → `script: line 2`), the first problem is fixed and you are on the next one.
+- `chmod 744` gives `x` to the owner only — admin123 is "others" there. Don't fix a write error with `746`/`777` (anyone can then change the log); give the directory to the user who needs it.
+- Cleanup after the drill: `crontab -e`, delete the line, `crontab -l` to confirm.

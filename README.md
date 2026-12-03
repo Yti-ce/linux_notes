@@ -185,6 +185,14 @@ Reverse proxy = nginx is the only entry point and opens its **own** connection t
 
 **Git (Phase 2 starts):** `git config --global`, `init` → `status` → `add` → `commit`, the three areas (working directory / staging / repository), `diff` vs `diff --staged`, `log --oneline`, `clone`. Mixed up the three areas and what `--staged` shows; on the next warm-up. Handbook: [A.17](handbook/appendix-a-troubleshooting.md#a17-disk-100-full-hidden-directory), [10.3](handbook/10-ssh-hardening.md#103-client-alias-sshconfig), [Chapter 5](handbook/05-scripts.md); Git commands: [cheatsheet.md](cheatsheet.md#git-basics-day-29).
 
+## Day 30 — cron drill, Git branches and merge conflicts
+
+**Warm-up (closed book, first day back after a week):** 2/7. Right: `scp a.sh rebuild:~`, `chmod 755`. Wrong: `git diff` / `git diff --staged`, `>> run.log 2>&1` (wrote `2&>1`), `usermod -aG ops tom` + `id tom`, `du -sh /var/* | sort -h`, `sed -i 's/http/https/g'`. All five go on the next warm-up.
+
+**Drill:** a cron job wrote nothing. Ran the script as admin123 → `Permission denied` → `ls -l` showed no `x` → `chmod 755`; then the error moved to `line 2: beat.log: Permission denied` → log directory owned by root → `chown -R admin123:`. Mistakes: treated "works with `sudo`" as fixed, tried `744` (owner-only `x`) and `746` (world-writable log). Lesson: a cron job runs as the crontab's owner — reproduce as that user. [A.18](handbook/appendix-a-troubleshooting.md#a18-cron-job-writes-nothing-missing-x-and-root-owned-log-directory).
+
+**Git:** Learn Git Branching levels 1–3, then on `rebuild` in `~/git-practice`: `git switch -c feature`, commits on two branches, **fast-forward** (one branch is an ancestor of the other → only the label moves) vs **merge commit** (branches diverged → new commit with two parents), `git log --oneline --graph --all`. Merge conflicts: (1) same line in `README.md` — left the words `HEAD` / `feature` after deleting only the symbols, fixed after reading the whole file; (2) `main.txt` — `git merge --abort`, then resolved keeping feature's version; (3) `app.conf` — changes on different lines merged **without** a conflict. Notes: [cheatsheet.md](cheatsheet.md#git-branches-and-merge-conflicts-day-30). Moved to next session: `.gitignore`, teach-back on merging, re-test of the five warm-up misses.
+
 ## Server Setup Handbook
 
 Phase 1 milestone, written chapter by chapter: [handbook/](handbook/README.md). **Tested on Day 28 by rebuilding the server on a fresh VM from the handbook alone** ([Appendix C](handbook/appendix-c-rebuild-test.md)). Every topic from Day 1 on has a chapter; the handbook's "Find by day" table maps each day to its section.
