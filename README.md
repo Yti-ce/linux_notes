@@ -177,6 +177,14 @@ Reverse proxy = nginx is the only entry point and opens its **own** connection t
 
 **Rebuild:** a second VM `rebuild` (`192.168.207.60`) built with nothing but the handbook: install → static IP → key-only ssh → nginx 80/443 → ufw → reboot check, all passed. Ten gaps found on the way (empty CD drive → PXE boot, refused installer mirror, running ssh inside the VM, hosts name vs ssh alias, PowerShell `curl`, `ssh -t` for sudo…) and fixed in the handbook. **Drill:** names stopped resolving → bottom-up → `dig` `127.0.0.53#53: connection refused` but `dig @8.8.8.8` fine → `ss -ulnp` empty → `systemd-resolved` cleanly stopped → started. **Hardening** from How-To-Secure-A-Linux-Server: `AllowGroups sshusers`, `MaxAuthTries 3`, `LoginGraceTime 30`, `ufw limit 22/tcp`; listed what I skipped and why. Handbook: [Appendix C](handbook/appendix-c-rebuild-test.md), [A.16](handbook/appendix-a-troubleshooting.md#a16-names-dont-resolve-local-dns-resolver-stopped), [10.8](handbook/10-ssh-hardening.md#108-compared-with-how-to-secure-a-linux-server-day-28), [11.9](handbook/11-firewall.md#119-rate-limit-ssh-compared-with-how-to-secure-a-linux-server-day-28).
 
+## Day 29 — Weak-spot review, full-disk drill, Git basics
+
+**Review (closed book):** 15 questions on the Day 28 weak list, 9/15. Still weak: `usermod -aG`, `> f 2>&1`, `grep -ri`, DNS record types (A / CNAME / MX), `ip neigh`, vim `:q!`. Re-learned DNS records with `dig` and `2>&1` with `ls`.
+
+**Drill:** on `rebuild`, writes failed with `No space left on device`; `df -h /` 100%. `du -sh /var/* | sort -h` → `/var/lib` 20G, but its visible subdirectories added up to ~300 MB → `ls -lah /var/lib` → hidden `.pkgcache` with a 20 GB file → removed → 27%. Lesson: totals that don't add up = hidden files. Fixed a handbook gap: second ssh alias with `Add-Content`, not `Set-Content` (which overwrote `Host lab`). Ran `shellcheck` on the four scripts: one `SC2086` in `backup.sh`, now `"$name"`.
+
+**Git (Phase 2 starts):** `git config --global`, `init` → `status` → `add` → `commit`, the three areas (working directory / staging / repository), `diff` vs `diff --staged`, `log --oneline`, `clone`. Mixed up the three areas and what `--staged` shows; on the next warm-up. Handbook: [A.17](handbook/appendix-a-troubleshooting.md#a17-disk-100-full-hidden-directory), [10.3](handbook/10-ssh-hardening.md#103-client-alias-sshconfig), [Chapter 5](handbook/05-scripts.md); Git commands: [cheatsheet.md](cheatsheet.md#git-basics-day-29).
+
 ## Server Setup Handbook
 
 Phase 1 milestone, written chapter by chapter: [handbook/](handbook/README.md). **Tested on Day 28 by rebuilding the server on a fresh VM from the handbook alone** ([Appendix C](handbook/appendix-c-rebuild-test.md)). Every topic from Day 1 on has a chapter; the handbook's "Find by day" table maps each day to its section.
