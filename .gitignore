@@ -1,2 +1,4 @@
 # downloaded installers, not notes
 *.whl
+.env
+*.log
