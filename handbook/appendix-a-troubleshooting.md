@@ -1,6 +1,6 @@
 # Appendix A — Troubleshooting record
 
-Failures I caused on purpose and then fixed: five Linux ones on **Day 14** (2026-11-17, A.1–A.5) and four network ones on **Day 25** (2026-11-23, A.7–A.10). **Part 2** (Day 26) is the bottom-up network checklist (A.12) and a wrong-gateway drill (A.13); A.15 (Day 27) is a 502 behind the reverse proxy, with refused vs unreachable vs timeout. A.16 (Day 28) is a stopped local DNS resolver on the rebuilt server; A.17 (Day 29) is a full disk hidden in a dot-directory; A.18 (Day 30) is a cron job that failed silently on two permissions. The chapters are organised by *what I learned*; this appendix is organised by *what broke*, so it is the place to start when something is wrong.
+Failures I caused on purpose and then fixed: five Linux ones on **Day 14** (2026-11-17, A.1–A.5) and four network ones on **Day 25** (2026-11-23, A.7–A.10). **Part 2** (Day 26) is the bottom-up network checklist (A.12) and a wrong-gateway drill (A.13); A.15 (Day 27) is a 502 behind the reverse proxy, with refused vs unreachable vs timeout. A.16 (Day 28) is a stopped local DNS resolver on the rebuilt server; A.17 (Day 29) is a full disk hidden in a dot-directory; A.18 (Day 30) is a cron job that failed silently on two permissions; A.19 (Day 31) repeats the ufw rule-order failure of A.9, this time solved without hints. The chapters are organised by *what I learned*; this appendix is organised by *what broke*, so it is the place to start when something is wrong.
 
 ## A.0 Symptom → first command
 
@@ -14,7 +14,7 @@ Failures I caused on purpose and then fixed: five Linux ones on **Day 14** (2026
 | cron job does nothing | `sudo journalctl -u cron --since "10 min ago"` | run the script by hand **as the same user** (no `sudo`), `ls -l` the script, `ls -ld` the log directory ([A.5](#a5-cron-job-never-produces-output), [A.18](#a18-cron-job-writes-nothing-missing-x-and-root-owned-log-directory)) |
 | a NIC's IP doesn't answer, other NICs fine | `ip -br addr` | IP wrong → `/etc/netplan/*.yaml` → `sudo netplan try` ([A.7](#a7-second-nic-unreachable-wrong-ip-in-netplan)) |
 | `Connection refused` | `sudo ss -tlnp \| grep ':<port> '` | nobody listening → `systemctl status` → `journalctl -u` / `sudo sshd -t` ([A.8](#a8-ssh-connection-refused-typo-in-sshd-config)) |
-| timeout, service fine inside | `sudo ufw status numbered` | rule order, first match wins ([A.9](#a9-website-times-out-from-one-machine-ufw-rule-order)) |
+| timeout, service fine inside | `sudo ufw status numbered` | rule order, first match wins ([A.9](#a9-website-times-out-from-one-machine-ufw-rule-order), [A.19](#a19-website-times-out-from-windows-again-deny-rule-on-top)) |
 | can't get out (apt, ping 8.8.8.8) | `ip route` → `ping -c 3 <gateway>` | `Destination Host Unreachable` from my own IP → wrong gateway in netplan ([A.13](#a13-apt-update-fails-wrong-gateway-in-netplan)); full flow in [A.12](#a12-bottom-up-checklist) |
 | `502 Bad Gateway` from nginx | `tail -n 20 /var/log/nginx/error.log` | `upstream:` = which backend; `sudo ss -tlnp` on that port ([A.15](#a15-502-bad-gateway-backends-down)) |
 | IP works, name doesn't | `ping -n 1 <name>` (shows the IP it resolved to) | hosts file, then DNS server ([A.10](#a10-name-doesnt-work-ip-does-wrong-hosts-entry)) |
@@ -495,3 +495,25 @@ DNS (`192.168.207.2`) is on my own subnet, so with a wrong gateway names still r
 - When the error message moves (`-bash: script` → `script: line 2`), the first problem is fixed and you are on the next one.
 - `chmod 744` gives `x` to the owner only — admin123 is "others" there. Don't fix a write error with `746`/`777` (anyone can then change the log); give the directory to the user who needs it.
 - Cleanup after the drill: `crontab -e`, delete the line, `crontab -l` to confirm.
+
+## A.19 Website times out from Windows, again (DENY rule on top)
+
+*Day 31 (2026-12-04), on `rebuild`.* Same kind of failure as [A.9](#a9-website-times-out-from-one-machine-ufw-rule-order), set up by a script I did not read. Solved alone in about 10 minutes.
+
+**Symptom:** `http://192.168.207.60` in the Windows browser spins, then times out.
+
+| Question | Command | Saw | Conclusion |
+|---|---|---|---|
+| VM network OK? | `ip -br addr`, `ip route` | `192.168.207.60/24`, default via `.2` | network layer fine |
+| nginx running? | `systemctl status nginx` | `active (running)` | service fine |
+| listening on 80? | `sudo ss -tlnp` | `0.0.0.0:80` nginx | port fine, on all addresses |
+| what does "timeout" suggest? | — | spins, no error page | packets silently dropped → firewall |
+| firewall rules? | `sudo ufw status` | rule 1: `80/tcp DENY 192.168.207.1`, above `80/tcp ALLOW Anywhere` | first match wins; `.1` is the Windows host on VMnet8 |
+| fix | `sudo ufw status numbered` → `sudo ufw delete 1` (checked the number first) | rule gone, 22/80/443 rules intact | — |
+| verify from the user's side | Windows browser | page loads | ✅ |
+
+**Lessons**
+- Bottom-up worked: network → service → port → firewall. "Timeout" pointed at the firewall before I looked.
+- One quick check I skipped: `curl -I localhost` on the VM. If that works, the problem is on the path (firewall/network), not the site.
+- An `ALLOW Anywhere` lower down doesn't help — ufw stops at the first rule that matches.
+- Verify from where the user is (the Windows browser), not only on the server.

@@ -193,6 +193,18 @@ Reverse proxy = nginx is the only entry point and opens its **own** connection t
 
 **Git:** Learn Git Branching levels 1–3, then on `rebuild` in `~/git-practice`: `git switch -c feature`, commits on two branches, **fast-forward** (one branch is an ancestor of the other → only the label moves) vs **merge commit** (branches diverged → new commit with two parents), `git log --oneline --graph --all`. Merge conflicts: (1) same line in `README.md` — left the words `HEAD` / `feature` after deleting only the symbols, fixed after reading the whole file; (2) `main.txt` — `git merge --abort`, then resolved keeping feature's version; (3) `app.conf` — changes on different lines merged **without** a conflict. Notes: [cheatsheet.md](cheatsheet.md#git-branches-and-merge-conflicts-day-30). Moved to next session: `.gitignore`, teach-back on merging, re-test of the five warm-up misses.
 
+## Day 31 — .gitignore, first pull request, Wireshark HTTP lab
+
+**Re-test of Day 30 misses (closed book):** 3/5. Now right: `>> backup.log 2>&1`, `sudo du -sh /home/* | sort -h`, `sed -i 's/8080/9090/g'`. Still off: `git diff --staged` (wrote `--stage`), `sudo usermod -aG dev jerry` + `id jerry` (wrote a stray `chmod`, no `sudo`, no check). Teach-back on merging: missed when a merge commit is made, and that resolving ends with `git add` + `git commit` (`--abort` is giving up, not resolving).
+
+**.gitignore:** `.env` and `*.log` in `~/git-practice`. My first try contained `* .log` and a lone `*` (typos in `printf`), so `.gitignore` ignored itself; `cat -A` showed it, `git check-ignore -v <file>` named the exact rule. A wrong `.gitignore` gives no error — verify it.
+
+**Drill:** Windows browser timed out on `rebuild`; checked network → nginx → `ss` → `ufw status`, found a `DENY` from `192.168.207.1` above the `ALLOW`, deleted it by number. [A.19](handbook/appendix-a-troubleshooting.md#a19-website-times-out-from-windows-again-deny-rule-on-top).
+
+**GitHub:** `git pull` on `rebuild` brought in PRs #27–#29 (fetch + merge, fast-forward). New ed25519 key for GitHub, `ssh -T git@github.com`, remote switched to `git@github.com:...`. Then my own PR: branch → commit → `git push -u` → PR [#30](https://github.com/Yti-ce/linux_notes/pull/30) (`.env`, `*.log` in this repo's `.gitignore`) → merged → `pull` → `git branch -d`. Mixed up `git pull` (a command: fetch + merge) with a pull request (a GitHub page). Fork and issues: concepts only. Notes: [cheatsheet.md](cheatsheet.md#remote-push-pull-and-pull-requests-day-31).
+
+**Wireshark Lab 1 (Kurose & Ross, HTTP v9.0), parts 1–2:** captured on WLAN, filter `http && ip.addr == 128.119.245.12`. Found the request/status line vs headers, `Accept-Language`, `Last-Modified`, `Content-Length: 128`; conditional GET: the second request carried `If-Modified-Since` equal to `Last-Modified`, the server answered `304 Not Modified` with no body. Slow start: picked the wrong interface, then read the response of an unrelated app (Quark browser telemetry to another server) — check `[Request in frame]` / `Full request URI` first. Parts 3–5 optional. Notes: [cheatsheet.md](cheatsheet.md#http-in-wireshark-day-31).
+
 ## Server Setup Handbook
 
 Phase 1 milestone, written chapter by chapter: [handbook/](handbook/README.md). **Tested on Day 28 by rebuilding the server on a fresh VM from the handbook alone** ([Appendix C](handbook/appendix-c-rebuild-test.md)). Every topic from Day 1 on has a chapter; the handbook's "Find by day" table maps each day to its section.
