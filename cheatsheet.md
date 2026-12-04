@@ -552,6 +552,61 @@ Fix a mistake before it's committed / pushed:
 
 Stuck: [git-flight-rules (中文)](https://github.com/k88hudson/git-flight-rules/blob/master/README_zh-CN.md).
 
+## .gitignore (Day 31)
+
+| Command | Meaning |
+|---|---|
+| `printf ".env\n*.log\n" >> .gitignore` | add rules (one per line; `>>` keeps existing rules) |
+| `cat -A .gitignore` | show hidden characters; every line should end in `$` |
+| `git check-ignore -v f1 f2` | which `.gitignore` line ignores each file (no output = not ignored) |
+| `git rm --cached f` | stop tracking a file that was already committed (keeps it on disk); a leaked password must also be **changed** |
+
+`.gitignore` itself is committed, so everyone who clones gets the same rules. A wrong rule gives no error — check with `git status` / `check-ignore`.
+
+## Remote, push, pull and pull requests (Day 31)
+
+| Command | Meaning |
+|---|---|
+| `git remote -v` | where `origin` points |
+| `git remote set-url origin git@github.com:Yti-ce/linux_notes.git` | switch to SSH (needed to push; GitHub doesn't accept passwords) |
+| `ssh-keygen -t ed25519 -C "rebuild-github"` → add the **.pub** at github.com/settings/keys → `ssh -T git@github.com` | key for GitHub; success = `Hi Yti-ce!` |
+| `git pull` | **fetch** (download, move `origin/main`) + **merge** into my branch |
+| `git push -u origin <branch>` | upload a branch; `-u` remembers the pairing so next time `git push` is enough |
+| `git fetch --prune` | forget remote branches that were deleted on GitHub |
+| `git branch -d <branch>` | delete a merged local branch (refuses if not merged) |
+
+`origin/main` = where `main` was on GitHub **the last time I fetched**. Nothing syncs by itself.
+
+**PR flow:** `git switch -c <branch>` → commit → `git push -u origin <branch>` → open PR (base `main` ← compare `<branch>`) → review "Files changed" → merge + delete branch → `git switch main && git pull` → `git branch -d <branch>`.
+
+PR description: `## What` / `## Why` / `## How I checked` (space after `##`, backticks for commands).
+
+- **`git pull` ≠ pull request.** `git pull` is a command (fetch + merge); a pull request is a GitHub page asking to merge a branch.
+- **fork**: copy someone else's repo to my account when I can't push to theirs; push to my copy, open the PR to the original.
+- **issue**: a task / bug report; `Fixes #12` in a PR closes issue 12 on merge.
+
+## HTTP in Wireshark (Day 31)
+
+Three panes: **list** (one line per packet; Info = first line only) → **details** (expand `Hypertext Transfer Protocol` for all headers) → **bytes** (hex; click a header to highlight it).
+
+| Step | How |
+|---|---|
+| interface | the one with a moving sparkline (here `WLAN`), not `本地连接*` / VMnet |
+| URL | `http://` in a private window (cache empty); HTTPS / QUIC is encrypted |
+| filters | `http`; `http && ip.addr == 128.119.245.12`; `http.host contains "gaia"` |
+| right packet? | check `[Request in frame: N]` and `[Full request URI]` — other apps also speak HTTP |
+
+HTTP message = first line + headers + blank line (`\r\n`) + body.
+
+| Where | Example |
+|---|---|
+| request line | `GET /wireshark-labs/HTTP-wireshark-file1.html HTTP/1.1` (method, path, **version**) |
+| status line | `HTTP/1.1 200 OK` (version, **status code**, phrase) |
+| request headers | `Host`, `User-Agent` (browser, not HTTP version), `Accept-Language`, `If-Modified-Since`, `If-None-Match` |
+| response headers | `Date` (time of the reply), `Server`, `Last-Modified` (time of the file), `ETag`, `Content-Length`, `Content-Type` |
+
+**Conditional GET:** second request sends `If-Modified-Since: <Last-Modified it cached>` (and `If-None-Match: <ETag>`); if unchanged the server replies `304 Not Modified` with **no body** → browser uses its cache. 304 only answers a conditional request — if you see 304, look for the `If-` header.
+
 ## Day 14 quiz and troubleshooting
 
 Quiz 6/20 (closed book). Full record of the 5 failure scenarios: [handbook Appendix A](handbook/appendix-a-troubleshooting.md).
