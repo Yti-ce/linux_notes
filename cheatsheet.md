@@ -607,6 +607,25 @@ HTTP message = first line + headers + blank line (`\r\n`) + body.
 
 **Conditional GET:** second request sends `If-Modified-Since: <Last-Modified it cached>` (and `If-None-Match: <ETag>`); if unchanged the server replies `304 Not Modified` with **no body** → browser uses its cache. 304 only answers a conditional request — if you see 304, look for the `If-` header.
 
+## Python basics and venv (Days 32–33)
+
+| Command / Syntax | Meaning |
+|---|---|
+| ⭐ `python3 -m venv .venv` | create a virtual environment (`-m` = run module) to isolate project packages from system Python |
+| ⭐ `source .venv/bin/activate` | activate venv in the **current** shell (prepends `.venv/bin` to `PATH` so `python`/`pip` resolve here first) |
+| ⭐ `deactivate` | leave the virtual environment and restore `PATH` |
+| `which python` | check which `python` binary `PATH` finds first |
+| `int(input("Port: "))` | `input()` always returns `str`; cast with `int()` before comparing or doing arithmetic |
+| `if / elif / else:` + 4-space indent | conditional branches (`elif` = else if); use `==` to compare, `=` to assign |
+| `for p in [22, 80]:` / `range(3)` | loop over a list or `0, 1, 2`; `while` loops until condition is false (`break` exits) |
+| `def fn(host, port, timeout=2): return True` | define a function with default arg; `return` hands a value back to caller (`print` only writes to screen) |
+| `try: ... except OSError:` | catch expected network/OS errors (`ConnectionRefusedError`, `TimeoutError`) without swallowing typos or `Ctrl+C` |
+| `with socket.create_connection((host, port), timeout=2):` | TCP connect test; `with` closes the socket automatically |
+| `sys.exit(1)` / `sys.exit(0)` | set exit code (`$?`) for cron / CI (`0` = all OK, non-zero = failure) |
+
+- Inside `(.venv)`, the terminal is still Linux Bash — Python code goes in `.py` files (use `_` not `-` in filenames) and runs with `python script.py`.
+- `venv` isolates **third-party packages**, not multiple Python interpreter versions.
+
 ## Day 14 quiz and troubleshooting
 
 Quiz 6/20 (closed book). Full record of the 5 failure scenarios: [handbook Appendix A](handbook/appendix-a-troubleshooting.md).
