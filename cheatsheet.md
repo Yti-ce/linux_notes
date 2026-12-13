@@ -626,6 +626,20 @@ HTTP message = first line + headers + blank line (`\r\n`) + body.
 - Inside `(.venv)`, the terminal is still Linux Bash — Python code goes in `.py` files (use `_` not `-` in filenames) and runs with `python script.py`.
 - `venv` isolates **third-party packages**, not multiple Python interpreter versions.
 
+## Python data structures, files and Counter (Days 34–35)
+
+| Syntax | Meaning |
+|---|---|
+| `counts[k] = counts.get(k, 0) + 1` | safe counting in a plain `dict` (avoids `KeyError` on the first occurrence) |
+| `for k, v in counts.items():` | iterate key-value pairs of a dictionary |
+| ⭐ `len(set(ips))` | deduplicate a list with `set()` and count unique elements with `len()` |
+| `[n for n in nums if n % 2 == 0]` | list comprehension: filter and build a new list in one line |
+| `from collections import Counter` | specialized counting `dict`: missing keys default to `0` (`ips[ip] += 1`), supports `.most_common(5)` |
+| `with open("app.log", "r") as f:` | open a file read-only and close it automatically; iterate lines with `for line in f:` |
+| `parts = line.split()` | split a log line on whitespace into a 0-indexed list (`parts[0]` = IP, `parts[8]` = HTTP status) |
+| `if len(parts) < 9: continue` | skip blank or malformed lines so `parts[8]` never raises `IndexError` |
+| `except FileNotFoundError:` | catch missing file cleanly and `sys.exit(1)` |
+
 ## Day 14 quiz and troubleshooting
 
 Quiz 6/20 (closed book). Full record of the 5 failure scenarios: [handbook Appendix A](handbook/appendix-a-troubleshooting.md).

@@ -213,6 +213,14 @@ Reverse proxy = nginx is the only entry point and opens its **own** connection t
 
 **Python basics (compressed Days 32–33):** `my.archive.ubuntu.com` refused port 80, so switched `/etc/apt/sources.list.d/ubuntu.sources` to `archive.ubuntu.com` with `sed -i` and installed `python3-venv`. Created and activated `.venv` in `~/py-practice`, verified `which python` and `PATH`, then practiced types (`str`/`int`/`float`/`bool`), f-strings, `if/elif/else`, `for`/`while`, `def`/`return`, and `try/except`. Built `port_check.py` v1 incrementally (`socket.create_connection`, `except OSError`, failure counter, and `sys.exit(1)` verified with `echo $?`). Closing check 2.5/4 (missed `venv` commands and Ubuntu's `ssh` service name). Notes: [cheatsheet.md](cheatsheet.md#python-basics-and-venv-days-3233).
 
+## Days 34–35 — Python data structures, nginx log stats v1, syntax quiz
+
+**Warm-up (closed book):** 2/5. Right: `grep -ri "PermitRootLogin" /etc/ssh`, `mv test-1.py test_1.py` + `700`/`600`. Missed: `venv` commands, `git diff --staged` (missing `d`), `tar -xzf logs.tar.gz -C /tmp/out`.
+
+**Data structures & `log_stats.py` v1:** Practiced `dict.get()`, `set`, list comprehensions, `collections.Counter`, and `with open(...)` + `line.split()`. Generated 15 local nginx requests (10 × `200`, 5 × `404`), verified log columns (`parts[0]` = IP, `parts[8]` = status code), and built `log_stats.py` v1 to report total requests, top IPs, and status code counts with `FileNotFoundError` handling.
+
+**Python syntax quiz (closed book): 4/5 (passed).** Right: all three `venv` commands (first time all right), `counts[code] = counts.get(code, 0) + 1`, list comprehension for even numbers, `open("app.log", "r")` + `FileNotFoundError`. Missed: `len(set(ips))` (added to weak-points). Notes: [cheatsheet.md](cheatsheet.md#python-data-structures-files-and-counter-days-3435).
+
 ## Server Setup Handbook
 
 Phase 1 milestone, written chapter by chapter: [handbook/](handbook/README.md). **Tested on Day 28 by rebuilding the server on a fresh VM from the handbook alone** ([Appendix C](handbook/appendix-c-rebuild-test.md)). Every topic from Day 1 on has a chapter; the handbook's "Find by day" table maps each day to its section.
