@@ -517,3 +517,21 @@ DNS (`192.168.207.2`) is on my own subnet, so with a wrong gateway names still r
 - One quick check I skipped: `curl -I localhost` on the VM. If that works, the problem is on the path (firewall/network), not the site.
 - An `ALLOW Anywhere` lower down doesn't help — ufw stops at the first rule that matches.
 - Verify from where the user is (the Windows browser), not only on the server.
+
+## A.20 SSH key login refused (`authorized_keys` mode 666)
+
+*Days 32–33 (2026-12-09), on `ubuntu-lab`.* Broken by an encoded script while keeping one existing `ssh lab` session open.
+
+**Symptom:** New PowerShell window `ssh lab` fails immediately with `admin123@192.168.207.50: Permission denied (publickey).`
+
+| Question | Command | Saw | Conclusion |
+|---|---|---|---|
+| Do I need bottom-up network checks? | `ssh lab` | `Permission denied (publickey)` | No — TCP/22, firewall and `sshd` are all reachable; failure is in public-key auth |
+| Why did `sshd` refuse the key? | `sudo journalctl -u ssh -n 20 --no-pager` | `Authentication refused: bad ownership or modes for file /home/admin123/.ssh/authorized_keys` | Ownership or file permissions on `authorized_keys` violate `StrictModes` |
+| What are the current permissions? | `ls -l ~/.ssh/authorized_keys` | `-rw-rw-rw-` (`666`), owned by `admin123:admin123` | Group and others can write to it (not missing `x` — text files don't need `x`) |
+| Fix and verify | `chmod 600 ~/.ssh/authorized_keys` + new PowerShell `ssh lab` | `-rw-------`, key login succeeds immediately | Fixed (no `sshd` restart needed) |
+
+**Lessons**
+- When any service refuses auth/access, check its server log first (`journalctl -u ssh` on Ubuntu — service name is `ssh`, not `sshd`).
+- `authorized_keys` is a plain text file: it must **not** be writable by group or others (`StrictModes yes` refuses `666` so nobody else can append their key). Standard modes: `~/.ssh` = `700`, `~/.ssh/authorized_keys` = `600`.
+- Always verify the fix from a **new** client session (`ssh lab` in a new PowerShell window), and skip `sudo` when modifying files you already own.

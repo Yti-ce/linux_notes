@@ -205,6 +205,14 @@ Reverse proxy = nginx is the only entry point and opens its **own** connection t
 
 **Wireshark Lab 1 (Kurose & Ross, HTTP v9.0), parts 1–2:** captured on WLAN, filter `http && ip.addr == 128.119.245.12`. Found the request/status line vs headers, `Accept-Language`, `Last-Modified`, `Content-Length: 128`; conditional GET: the second request carried `If-Modified-Since` equal to `Last-Modified`, the server answered `304 Not Modified` with no body. Slow start: picked the wrong interface, then read the response of an unrelated app (Quark browser telemetry to another server) — check `[Request in frame]` / `Full request URI` first. Parts 3–5 optional. Notes: [cheatsheet.md](cheatsheet.md#http-in-wireshark-day-31).
 
+## Days 32–33 — sshd key drill, Python venv and basics, port check v1
+
+**Warm-up (closed book):** 2/5. Right: `sudo usermod -aG ops tom ; id tom`, `sudo ss -tlnp | grep :80`. Missed: `git diff --staged` (wrote `git diff app.py`), `grep -ri "proxy_pass" /etc/nginx` (missing `-r`, swapped word/path), `tar -xzf backup.tar.gz -C /tmp/restore` (wrote `-czf` without `-C`). All misses are now automatically repeated daily until right 3 times in a row.
+
+**Drill:** `ssh lab` failed with `Permission denied (publickey)` → skipped bottom-up network checks → `sudo journalctl -u ssh -n 20 --no-pager` showed `bad ownership or modes for file .../authorized_keys` → `ls -l` showed `666` (`-rw-rw-rw-`, first misread as missing `x`) → `chmod 600 ~/.ssh/authorized_keys` → new PowerShell `ssh lab` succeeded. [A.20](handbook/appendix-a-troubleshooting.md#a20-ssh-key-login-refused-authorized_keys-mode-666).
+
+**Python basics (compressed Days 32–33):** `my.archive.ubuntu.com` refused port 80, so switched `/etc/apt/sources.list.d/ubuntu.sources` to `archive.ubuntu.com` with `sed -i` and installed `python3-venv`. Created and activated `.venv` in `~/py-practice`, verified `which python` and `PATH`, then practiced types (`str`/`int`/`float`/`bool`), f-strings, `if/elif/else`, `for`/`while`, `def`/`return`, and `try/except`. Built `port_check.py` v1 incrementally (`socket.create_connection`, `except OSError`, failure counter, and `sys.exit(1)` verified with `echo $?`). Closing check 2.5/4 (missed `venv` commands and Ubuntu's `ssh` service name). Notes: [cheatsheet.md](cheatsheet.md#python-basics-and-venv-days-3233).
+
 ## Server Setup Handbook
 
 Phase 1 milestone, written chapter by chapter: [handbook/](handbook/README.md). **Tested on Day 28 by rebuilding the server on a fresh VM from the handbook alone** ([Appendix C](handbook/appendix-c-rebuild-test.md)). Every topic from Day 1 on has a chapter; the handbook's "Find by day" table maps each day to its section.
