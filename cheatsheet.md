@@ -640,6 +640,38 @@ HTTP message = first line + headers + blank line (`\r\n`) + body.
 | `if len(parts) < 9: continue` | skip blank or malformed lines so `parts[8]` never raises `IndexError` |
 | `except FileNotFoundError:` | catch missing file cleanly and `sys.exit(1)` |
 
+## Python ops toolkit: Path, JSON, argparse and subprocess (Days 36–37)
+
+| Syntax / Pattern | Meaning |
+|---|---|
+| `from pathlib import Path` → `p = Path("cfg.json")` | modern object-oriented file paths (`p.exists()`, `p.is_file()`, `p.read_text()`) |
+| `json.loads(text)` / `json.dumps(data, indent=2)` | parse JSON string into Python `dict`/`list` / pretty-print back to JSON string |
+| `parser = argparse.ArgumentParser()` → `parser.add_argument(...)` → `args = parser.parse_args()` | 3-step CLI parser; `"logfile"` = positional arg, `"--json", action="store_true"` = boolean flag |
+| `subprocess.run(["free", "-m"], capture_output=True, text=True, timeout=5)` | run external command safely; **list form prevents shell injection**; does not raise on non-zero exit by default |
+| Exit codes `0` / `1` / `2` | `0` = healthy/OK, `1` = script/config/input error, `2` = check ran fine but found an alert |
+
+## HTTP retries, TCP checks and stderr separation (Day 38)
+
+| Syntax / Pattern | Meaning |
+|---|---|
+| `if __name__ == "__main__": main()` | script entry point (`==` and quotes required; keep main logic inside `main()` to avoid local-scope errors) |
+| `requests.get(url, timeout=3)` | **`timeout`** stops the script hanging forever when a host drops packets; **exponential backoff** (1s → 2s → 4s) avoids hammering a struggling server |
+| Retry policy by status code | `2xx`/`3xx` = OK (no retry); `4xx` = client/path/auth error (no retry); `5xx` / timeout / connection error = retry with backoff |
+| `with socket.create_connection((host, port), timeout=3):` | TCP handshake probe (no HTTP status code); `with` closes socket automatically; measure latency with `time.monotonic()` |
+| `print("Retry 1/3...", file=sys.stderr)` | write warnings/errors to stream 2 (`stderr`) so `stdout` (stream 1) stays pure JSON for `--json \| jq .` |
+| `timeout = cfg.get("timeout", 3)` | read optional config value with fallback default (never empty/KeyError) |
+
+## Regex, read-only path allowlist and AI script review (Day 39)
+
+| Syntax / Pattern | Meaning |
+|---|---|
+| `r"..."` | raw string: passes backslashes (`\d`, `\.`) straight to `re` without Python escaping them |
+| `LOG_PATTERN = re.compile(r'...')` → `m = LOG_PATTERN.search(line)` | compile regex once outside a loop ("carve the stamp"), then `.search()` each line |
+| `(?P<status>\d{3})` → `m.group("status")` | named capturing group: extract by name instead of counting parentheses; cast to `int()` before `>= 500` |
+| `\d` / `\.` / `\w+` / `\S+` / `[\d.]+` / `$` | digit / literal dot / word chars (letters, digits, `_`) / non-whitespace (good for URL paths) / char class (`1.1`, `2`) / end-of-line anchor (strict condition, returns `None` if trailing text exists — **not** truncation) |
+| `p = Path(arg).resolve()` + `p.is_relative_to(allowed_dir)` | resolve symlinks and `../` first (prevents path traversal), then enforce a read-only directory allowlist |
+| AI script review checklist (`rm`/`chmod`/`DELETE`) | always check 3 things: ① is `$1`/var checked non-empty? ② is `"$var"` double-quoted? ③ is the scope locked (avoid unnecessary `-r`)? |
+
 ## Day 14 quiz and troubleshooting
 
 Quiz 6/20 (closed book). Full record of the 5 failure scenarios: [handbook Appendix A](handbook/appendix-a-troubleshooting.md).

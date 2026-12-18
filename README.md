@@ -221,6 +221,30 @@ Reverse proxy = nginx is the only entry point and opens its **own** connection t
 
 **Python syntax quiz (closed book): 4/5 (passed).** Right: all three `venv` commands (first time all right), `counts[code] = counts.get(code, 0) + 1`, list comprehension for even numbers, `open("app.log", "r")` + `FileNotFoundError`. Missed: `len(set(ips))` (added to weak-points). Notes: [cheatsheet.md](cheatsheet.md#python-data-structures-files-and-counter-days-3435).
 
+## Days 36–37 — Permissions 3-layer drill, `sys_check.py`, algorithms #1–#2
+
+**Warm-up (closed book):** 3.5/5. `venv` three commands right 3 times in a row (graduated!). `len(set(ips))` and `git diff --staged` right 2nd time in a row. Missed: `tar -xzf` `-f`/`-C` argument order, `du` missing `2>/dev/null`.
+
+**Drill:** `/tmp/ops-fault` had three stacked permission traps — directory mode `644` (missing `x` caused `ls -l` to show `?` metadata), script missing `x`, and `chown` missing `-R` on subdirectories. Fixed layer by layer and verified as non-root. [A.21](handbook/appendix-a-troubleshooting.md#a21-permission-denied-in-tmpops-fault-missing-directory-x-script-x-and-chown--r).
+
+**`sys_check.py` (in `~/ops-toolkit`) & algorithms:** Hand-wrote `sys_check.py` combining `pathlib.Path`, `json.loads`/`dumps`, `argparse` (`--config`, `--json`), `subprocess.run(["cmd", arg], capture_output=True, text=True, timeout=5)` (list form prevents shell injection), `shutil.disk_usage`, `free -m`, and structured exit codes (`0` = OK, `1` = script/config error, `2` = health alert). Completed algorithms #1 (Two Sum, $O(n)$ hash map) and #2 (Valid Parentheses, $O(n)$ stack). Notes: [cheatsheet.md](cheatsheet.md#python-ops-toolkit-path-json-argparse-and-subprocess-days-3637).
+
+## Day 38 — Nginx 502 double-fault drill, `health_check.py`, algorithm #3
+
+**Warm-up (closed book):** 4.5/5. `git diff --staged` and `len(set(ips))` right 3 times in a row (graduated!). `tar -xzf -C` and `du -sh /var/* 2>/dev/null | sort -h` right 1st time. Half mark on exit code `1` vs `2`.
+
+**Drill:** `curl` on Nginx port `8088` returned `502 Bad Gateway`. Two stacked faults: `ops-backend` service was stopped, and Nginx `proxy_pass` pointed to port `9002` while the backend listened on `9001`. Key lessons: `daemon-reload` is only for systemd `.service` edits (Nginx config needs `sudo nginx -t && sudo systemctl reload nginx`), `grep -Rn` (uppercase `-R`) is required to follow symlinks in `/etc/nginx/sites-enabled/`, and how to reverse-lookup an unknown systemd service name. [A.22](handbook/appendix-a-troubleshooting.md#a22-502-bad-gateway-on-port-8088-stopped-backend-and-wrong-proxy_pass-port).
+
+**`health_check.py` & algorithm #3:** Built `health_check.py` incrementally in `~/ops-toolkit`: HTTP probes with `requests` + `timeout` (prevents hanging) + status policy (2xx/3xx OK, 4xx no retry, 5xx/timeout exponential backoff with retry logs on `sys.stderr` so `--json` on `stdout` stays clean), TCP probes with `socket.create_connection` + `with` + `time.monotonic()`, `targets.json` via `argparse`, and `0/1/2` exit codes (all 3 checks passed). Completed algorithm #3 (Group Anagrams using `"".join(sorted(word))`). Notes: [cheatsheet.md](cheatsheet.md#http-retries-tcp-checks-and-stderr-separation-day-38).
+
+## Day 39 — AI script review, `re` regex, `log_analyzer.py` with read-only allowlist, algorithm #4
+
+**Warm-up (closed book):** 2.5/5. Right: `502`/`404`/`Connection refused` + first check `ss -tlnp`; `tar -xzf -C` (2nd in a row). Missed: `daemon-reload` vs `reload nginx` and `systemctl <action> <service>` word order, `2>dev/null` missing leading `/`, `usermod -aG`. Completed AI script review #1 (`rm -rf $LOG_DIR/*.log` — empty `$1` check, quoting `"$LOG_DIR"`, drop `-r`).
+
+**`re` & `log_analyzer.py` (v1 → v3 in `~/ops-toolkit`):** Learned regex building blocks (`r"..."`, `\d`, `\.`, `.*`, `$`, `\w+` vs `\S+`, `[\d.]+`, named groups `(?P<name>...)`, `re.compile()`). Built `log_analyzer.py` incrementally: `parse_line()` with `int(status)` and `None` skip, `analyze_log()` using `Counter` for total/skipped/5xx count & rate (zero-division guard)/top IPs/top 5xx paths, plus `argparse` and a **read-only path allowlist** (`Path.resolve()` + `is_relative_to()`) blocking `/etc/passwd` with `stderr` + exit `1`.
+
+**Algorithm #4:** Longest Substring Without Repeating Characters (LeetCode 3) — $O(n)$ sliding window with `set` + `while ch in window:` (`left` never resets to 0; fixed missing `def`, `ans = 0`, and `window.remove(s[left])`). Notes: [cheatsheet.md](cheatsheet.md#regex-read-only-path-allowlist-and-ai-script-review-day-39).
+
 ## Server Setup Handbook
 
 Phase 1 milestone, written chapter by chapter: [handbook/](handbook/README.md). **Tested on Day 28 by rebuilding the server on a fresh VM from the handbook alone** ([Appendix C](handbook/appendix-c-rebuild-test.md)). Every topic from Day 1 on has a chapter; the handbook's "Find by day" table maps each day to its section.
