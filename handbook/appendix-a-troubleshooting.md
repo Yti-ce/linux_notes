@@ -535,3 +535,41 @@ DNS (`192.168.207.2`) is on my own subnet, so with a wrong gateway names still r
 - When any service refuses auth/access, check its server log first (`journalctl -u ssh` on Ubuntu — service name is `ssh`, not `sshd`).
 - `authorized_keys` is a plain text file: it must **not** be writable by group or others (`StrictModes yes` refuses `666` so nobody else can append their key). Standard modes: `~/.ssh` = `700`, `~/.ssh/authorized_keys` = `600`.
 - Always verify the fix from a **new** client session (`ssh lab` in a new PowerShell window), and skip `sudo` when modifying files you already own.
+
+## A.21 Permission denied in `/tmp/ops-fault` (missing directory `x`, script `x`, and `chown -R`)
+
+*Days 36–37 (2026-12-15), on `ubuntu-lab`.* Three layered permission faults set up in `/tmp/ops-fault`.
+
+**Symptom:** Non-root user cannot list/enter `/tmp/ops-fault` or run the maintenance script inside it.
+
+| Question | Command | Saw | Conclusion |
+|---|---|---|---|
+| What are the directory permissions? | `ls -ld /tmp/ops-fault` and `ls -l /tmp/ops-fault` | dir mode `644` (`drw-r--r--`); `ls -l` showed `?` for child metadata | Directory lacks execute (`x`) bit, so nobody except root can traverse (`cd` / `stat`) into it |
+| Fix directory and re-check script | `sudo chmod 755 /tmp/ops-fault` → run script | `Permission denied` on script | Script file itself has no `x` bit |
+| Fix script and check output dir | `sudo chmod 755 /tmp/ops-fault/run.sh` → run script | Write error in subdirectory owned by `root` | Earlier `chown` missed `-R`, leaving nested files/dirs owned by `root` |
+| Fix ownership recursively and verify | `sudo chown -R admin123:admin123 /tmp/ops-fault` → run script as `admin123` | Runs cleanly with exit `0` | All 3 layers fixed |
+
+**Lessons**
+- A directory without `x` allows `ls` to read filenames only, while `ls -l` prints `?` for metadata because `stat()` requires traverse (`x`) permission.
+- Fix recursive ownership with `chown -R`, not `chown` on the parent directory alone.
+- Watch out for typing `chown 744` instead of `chmod 744` (`chmod` = mode bits, `chown` = owner:group).
+
+## A.22 502 Bad Gateway on port 8088 (stopped backend and wrong `proxy_pass` port)
+
+*Day 38 (2026-12-16), on `ubuntu-lab`.* Two stacked faults behind Nginx port `8088`.
+
+**Symptom:** `curl -i http://localhost:8088` returns `502 Bad Gateway`.
+
+| Question | Command | Saw | Conclusion |
+|---|---|---|---|
+| What failed behind Nginx? | `sudo tail -n 20 /var/log/nginx/error.log` | `connect() failed (111: Connection refused) while connecting to upstream ... 127.0.0.1:9002` | Nginx is alive; nothing listens on upstream port `9002` |
+| Is anything listening on `9002` or nearby? | `sudo ss -tlnp` | Nginx on `:8088`; no backend listening at all | Backend service is down |
+| Find and inspect the backend service | `ls /etc/systemd/system/*.service` → `sudo systemctl status ops-backend` | `inactive (dead)` | Backend service stopped; start it with `sudo systemctl enable --now ops-backend` |
+| Still 502 after starting backend — why? | `sudo ss -tlnp \| grep python` + `systemctl cat ops-backend` + `grep -Rn "proxy_pass" /etc/nginx/sites-enabled/` | `ops-backend` listens on **`127.0.0.1:9001`**, while Nginx `proxy_pass` points to **`9002`** | Port mismatch between Nginx upstream config and backend `ExecStart=` |
+| Fix and reload Nginx | Edit site conf `9002` → `9001`, then `sudo nginx -t && sudo systemctl reload nginx` | `syntax is ok`, `curl http://localhost:8088` returns `200 OK` | Fixed ✅ |
+
+**Lessons**
+- **502 4-step backend checklist:** ① `sudo tail -n 20 /var/log/nginx/error.log` (plain text log uses `tail`, **not** `journalctl <filepath>`) → ② `sudo ss -tlnp` → ③ `sudo systemctl status <backend>` → ④ compare `grep -Rn "proxy_pass" /etc/nginx/sites-enabled/` with `systemctl cat <backend>`.
+- **`daemon-reload` vs `reload nginx`:** `sudo systemctl daemon-reload` only reloads edited `/etc/systemd/system/*.service` unit files; edited Nginx `.conf` files require `sudo nginx -t && sudo systemctl reload nginx`.
+- **`grep -R` vs `-r`:** `/etc/nginx/sites-enabled/` contains symlinks — lowercase `-r` skips symlinks, uppercase **`-R`** follows them.
+- **Reverse-lookup an unknown systemd service:** if alive, `sudo ss -tlnp | grep :<port>` → PID → `systemctl status <PID>`; if dead, `systemctl list-units --type=service --state=failed` or `ls /etc/systemd/system/*.service`.
