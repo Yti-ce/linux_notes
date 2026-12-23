@@ -245,6 +245,26 @@ Reverse proxy = nginx is the only entry point and opens its **own** connection t
 
 **Algorithm #4:** Longest Substring Without Repeating Characters (LeetCode 3) — $O(n)$ sliding window with `set` + `while ch in window:` (`left` never resets to 0; fixed missing `def`, `ans = 0`, and `window.remove(s[left])`). Notes: [cheatsheet.md](cheatsheet.md#regex-read-only-path-allowlist-and-ai-script-review-day-39).
 
+## Day 40 — `pytest`, `logging`, and algorithm #5
+
+**Warm-up (first 15-question closed-book set):** 8.5/15. `tar -xzf -C` and `~/.ssh` `700`/`600` right 3 times in a row (both graduated from ⭐). `usermod -aG`, `du -sh /var/* 2>/dev/null | sort -h`, and `sed -i` right (1st time).
+
+**`pytest` & `logging` (in `~/ops-toolkit`):** Installed `pytest` in `.venv` and hand-wrote `tests/test_log_analyzer.py` (`parse_line` cases + `tmp_path` fixtures for `analyze_log`). Reviewed AI-generated edge-case tests and caught a wrong exit-code assertion (`returncode == 0` should be `1` on blocked path traversal; 6 passed). Wired `logging` into `log_analyzer.py` (timestamps, log levels, defaults to `stderr` so `stdout` JSON stays clean).
+
+**Algorithm #5:** Merge Intervals (LeetCode 56) — sort by left endpoint (`intervals.sort(key=lambda x: x[0])`), merge overlapping intervals in $O(n \log n)$. Notes: [cheatsheet.md](cheatsheet.md#pytest-logging-and-github-repo-launch-days-4042).
+
+## Day 41 — `ops-toolkit` polish and GitHub launch
+
+Added `.gitignore` and `pip freeze > requirements.txt`, ran end-to-end checks on all three CLI scripts plus `pytest` (`6 passed`), and walked through every line of `sys_check.py`, `health_check.py`, and `log_analyzer.py` — caught and fixed a real logic bug in `sys_check.py` where `elif` between disk and memory checks would hide memory alerts whenever disk also alerted (changed to independent `if`). Wrote a bilingual `README.md`, set up a GitHub SSH key on `ubuntu-lab`, and pushed my first portfolio repo: [Yti-ce/ops-toolkit](https://github.com/Yti-ce/ops-toolkit) (10 clean files, working tree clean).
+
+## Day 42 — CN-W1 review, mock interview Q&A, 7-day algorithm review
+
+**Warm-up (15 questions):** 9/15. `du -sh /var/* 2>/dev/null | sort -h` and `sed -i 's/http/https/g'` right 2nd time in a row; `ss -tlnp | grep :80`, `:q!`, and DNS `A`/`CNAME`/`MX` right (1st time). Still drilling `subprocess.run`, HTTP `401`/`403`/`502`/`504`, `> f.log 2>&1`, and `sudo` on `nginx`/`usermod`.
+
+**Milestone verification:** Completed 4 interviewer-style follow-up questions on `ops-toolkit` (path traversal `Path.resolve()`/`is_relative_to()` vs `subprocess` injection defense, `0`/`1`/`2` exit codes and `stderr` separation, hanging cron risk without `timeout`, and `pytest` regression checks) plus 90-second CN/EN project pitches.
+
+**First 7-day algorithm review (#1–#5):** Closed-book approach/complexity recall plus hand-coding bug drills: #1 Two Sum (100% first try), #2 Valid Parentheses (`not stack`), #3 Group Anagrams (`"".join`), #4 Longest Substring (`set` $O(1)$, `enumerate`), #5 Merge Intervals (`merged[-1]` vs `intervals[-1]`). Notes: [cheatsheet.md](cheatsheet.md#pytest-logging-and-github-repo-launch-days-4042).
+
 ## Server Setup Handbook
 
 Phase 1 milestone, written chapter by chapter: [handbook/](handbook/README.md). **Tested on Day 28 by rebuilding the server on a fresh VM from the handbook alone** ([Appendix C](handbook/appendix-c-rebuild-test.md)). Every topic from Day 1 on has a chapter; the handbook's "Find by day" table maps each day to its section.
