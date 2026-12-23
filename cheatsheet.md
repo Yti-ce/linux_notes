@@ -640,6 +640,22 @@ HTTP message = first line + headers + blank line (`\r\n`) + body.
 | `if len(parts) < 9: continue` | skip blank or malformed lines so `parts[8]` never raises `IndexError` |
 | `except FileNotFoundError:` | catch missing file cleanly and `sys.exit(1)` |
 
+## Python ops toolkit, pytest and logging (Days 36–42)
+
+| Command / Syntax | Meaning |
+|---|---|
+| `subprocess.run(["df", "-h", "/"], capture_output=True, text=True, timeout=5)` | run a system command safely as a list (blocks shell injection); inspect `.returncode`, `.stdout`, `.stderr` |
+| `parser = argparse.ArgumentParser()` → `parser.add_argument(...)` → `args = parser.parse_args()` | standard 3-step CLI argument parsing (`action="store_true"` for boolean flags) |
+| `if __name__ == "__main__": main()` | script entry guard so importing the module in `pytest` does not auto-run `main()` |
+| `real = Path(p).resolve(); real.is_relative_to(Path("/var/log").resolve())` | resolve `../` and symlinks first, then verify allowlist containment (never rely on `startswith`) |
+| `logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")` | structured logs with timestamps and levels; defaults to `stderr` so `stdout` JSON stays clean |
+| `python -m pytest -v` | discover `test_*.py` files and `test_*()` functions, verify with `assert`; use `tmp_path` fixture for temp files |
+| `pip freeze > requirements.txt` | pin installed `.venv` packages for reproducible setup |
+| `git remote add origin <SSH-URL>` → `git push -u origin main` | link local repo to GitHub and push/track `main` |
+
+- **Exit code convention**: `0` = healthy, `1` = script/config/input error, `2` = ops alert (threshold exceeded or target unhealthy).
+- **HTTP retry rule**: `401` (unauthenticated) / `403` (forbidden) / `404` (not found) → fail fast (client error, retrying won't help); `502` (bad gateway) / `503` (overloaded) / `504` (gateway timeout) / timeout → retry with exponential backoff (1s → 2s → 4s) to avoid retry storms.
+
 ## Day 14 quiz and troubleshooting
 
 Quiz 6/20 (closed book). Full record of the 5 failure scenarios: [handbook Appendix A](handbook/appendix-a-troubleshooting.md).

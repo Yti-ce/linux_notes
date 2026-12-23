@@ -535,3 +535,34 @@ DNS (`192.168.207.2`) is on my own subnet, so with a wrong gateway names still r
 - When any service refuses auth/access, check its server log first (`journalctl -u ssh` on Ubuntu — service name is `ssh`, not `sshd`).
 - `authorized_keys` is a plain text file: it must **not** be writable by group or others (`StrictModes yes` refuses `666` so nobody else can append their key). Standard modes: `~/.ssh` = `700`, `~/.ssh/authorized_keys` = `600`.
 - Always verify the fix from a **new** client session (`ssh lab` in a new PowerShell window), and skip `sudo` when modifying files you already own.
+
+---
+
+## A.21 Three-layer permission failure in `/tmp/ops-fault`
+
+**Symptom (Days 36–37):** Running a script under `/tmp/ops-fault` as the target user failed with `Permission denied`, and `ls -l /tmp/ops-fault` showed `?` for metadata columns.
+
+| Step | Command | What I saw | Conclusion |
+|---|---|---|---|
+| 1 | `ls -ld /tmp/ops-fault` | `drw-r--r--` (`644`) | Directory lacks `x` (traverse bit), so non-root users cannot stat files inside |
+| 2 | `sudo chmod 755 /tmp/ops-fault && ls -l /tmp/ops-fault` | Script had `-rw-r--r--` (no `x`) | Script cannot be executed directly |
+| 3 | `sudo chmod 755 /tmp/ops-fault/run.sh` then run as target user | Still failed writing to nested file owned by `root:root` | Ownership was fixed only on top level, not recursively |
+| 4 | `sudo chown -R <user>:<group> /tmp/ops-fault` & re-run as user | Exit 0, output written | All three permission layers fixed |
+
+**Takeaway:** A directory without `x` turns `ls -l` entries into `?`; always test as the target user (not `sudo`) and use `chown -R` when nested files need ownership updated.
+
+---
+
+## A.22 Nginx 502 dual fault: stopped backend and wrong `proxy_pass` port
+
+**Symptom (Day 38):** `curl -i http://127.0.0.1:8088` returned `502 Bad Gateway`.
+
+| Step | Command | What I saw | Conclusion |
+|---|---|---|---|
+| 1 | `sudo tail -n 20 /var/log/nginx/error.log` | `connect() failed (111: Connection refused) while connecting to upstream, upstream: "http://127.0.0.1:9002/"` | Nginx is alive, but nothing listens on `127.0.0.1:9002` |
+| 2 | `sudo ss -tlnp \| grep -E ':(9001\|9002)'` | Empty | Backend process is not running |
+| 3 | `sudo systemctl list-units --type=service --state=failed` & `ls /etc/systemd/system/*.service` | Found `ops-backend.service`; `systemctl cat ops-backend` showed it listens on `9001` | Backend was stopped **and** listens on `9001`, not `9002` |
+| 4 | `sudo grep -Rn "proxy_pass" /etc/nginx/sites-enabled/` | Found `proxy_pass http://127.0.0.1:9002;` | Config port mismatch (must use `-R` to follow symlinks in `sites-enabled/`) |
+| 5 | Fix port to `9001`, `sudo nginx -t && sudo systemctl reload nginx`, `sudo systemctl start ops-backend` | `curl -i http://127.0.0.1:8088` → `200 OK` | Both root causes resolved |
+
+**Takeaway:** Use `tail` (never `journalctl`) on plain text log files like `/var/log/nginx/error.log`; use `grep -Rn` (uppercase `-R`) to follow symlinks; after editing nginx configs run `sudo nginx -t && sudo systemctl reload nginx` (not `daemon-reload`).

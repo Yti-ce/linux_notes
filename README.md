@@ -221,6 +221,54 @@ Reverse proxy = nginx is the only entry point and opens its **own** connection t
 
 **Python syntax quiz (closed book): 4/5 (passed).** Right: all three `venv` commands (first time all right), `counts[code] = counts.get(code, 0) + 1`, list comprehension for even numbers, `open("app.log", "r")` + `FileNotFoundError`. Missed: `len(set(ips))` (added to weak-points). Notes: [cheatsheet.md](cheatsheet.md#python-data-structures-files-and-counter-days-3435).
 
+## Days 36–37 — Permissions 3-layer drill, `sys_check.py`, algorithms #1–#2
+
+**Warm-up (closed book):** 3.5/5. `venv` three commands right 3× in a row (graduated from ⭐); `len(set(ips))` and `git diff --staged` 2× in a row; missed `tar -xzf -C` argument order and `2>/dev/null` on `du`.
+
+**Drill:** `/tmp/ops-fault` had three stacked permission traps — directory mode `644` (missing `x` turned `ls -l` entries into `?`), script missing `x`, and non-recursive `chown` leaving nested files owned by root. Fixed all three and verified as the target user. [A.21](handbook/appendix-a-troubleshooting.md#a21-three-layer-permission-failure-in-tmpops-fault).
+
+**Project (`ops-toolkit`):** Hand-wrote `sys_check.py` in `~/ops-toolkit` (`pathlib.Path`, `json.loads/dumps`, `argparse` `--config`/`--json`, `subprocess.run([...])` list args to prevent command injection, `shutil.disk_usage`, `free -m`, distinct exit codes `0` OK / `1` script or config error / `2` ops alert). Verified clean JSON on `stdout` and `exit=0`/`exit=2`.
+
+**Algorithms:** Hand-wrote and debugged #1 Two Sum (`O(n)` hash map) and #2 Valid Parentheses (`O(n)` stack).
+
+## Day 38 — Nginx 502 dual-fault drill, `health_check.py`, algorithm #3
+
+**Warm-up (closed book):** 4.5/5. `git diff --staged` and `len(set(ips))` right 3× in a row (both graduated from ⭐); `tar -xzf -C` and `du -sh /var/* 2>/dev/null | sort -h` right (1st time).
+
+**Drill:** Nginx on port `8088` returned `502 Bad Gateway` due to two faults: `ops-backend.service` was stopped, and `proxy_pass` pointed to `9002` while the backend listened on `9001`. Key lessons: use `tail` (not `journalctl`) on text logs like `/var/log/nginx/error.log`, use `grep -R` (uppercase `-R`) to follow symlinks in `sites-enabled/`, and reload nginx (`sudo nginx -t && sudo systemctl reload nginx`) instead of `daemon-reload`. [A.22](handbook/appendix-a-troubleshooting.md#a22-nginx-502-dual-fault-stopped-backend-and-wrong-proxy_pass-port).
+
+**Project (`ops-toolkit`):** Incrementally built `health_check.py` with `requests` + `timeout`, fail-fast on 4xx vs exponential backoff retries on 5xx/timeouts, `socket` TCP checks, `targets.json`, `--json` output, retry logs on `stderr`, and `0/1/2` exit codes.
+
+**Algorithm:** #3 Group Anagrams (`"".join(sorted(word))` as dict key, `O(n · k log k)`).
+
+## Day 39 — AI script review, regex & `log_analyzer.py`, algorithm #4
+
+**Warm-up:** 2.5/5; expanded the daily closed-book warm-up to 15 questions (5 recent ⭐ + 10 older commands) starting Day 40. Reviewed an AI-generated cleanup script (`rm -rf $LOG_DIR/*.log`) and caught missing empty-variable checks, unquoted `$LOG_DIR`, and unnecessary `-r`.
+
+**Project (`ops-toolkit`):** Learned Python `re` (`(?P<name>...)`, `\S+`, `[\d.]+`, `$`, `re.compile()`) and hand-wrote `log_analyzer.py` v1→v3 with `Counter` (5xx rate, top IPs, top 5xx paths), `argparse`, and read-only allowlist validation (`Path.resolve()` + `is_relative_to()`) to block path traversal (`../`).
+
+**Algorithm:** #4 Longest Substring Without Repeating Characters (sliding window with `set`, `O(n)`).
+
+## Day 40 — `pytest`, `logging`, and algorithm #5
+
+**Warm-up (first 15-question set):** 8.5/15. `tar -xzf -C` and `~/.ssh` `700/600` right 3× in a row (both graduated from ⭐).
+
+**Project (`ops-toolkit`):** Installed `pytest` in `.venv`, hand-wrote `tests/test_log_analyzer.py` (unit tests for `parse_line` + `tmp_path` fixtures for `analyze_log`), reviewed AI-generated edge-case tests and caught an inverted exit-code assertion (`returncode == 0` should be `1` on blocked path traversal; 6 passed). Wired `logging` into `log_analyzer.py` (timestamps, levels, defaults to `stderr` so `stdout` JSON stays clean).
+
+**Algorithm:** #5 Merge Intervals (`intervals.sort(key=lambda x: x[0])`, `O(n log n)`).
+
+## Day 41 — `ops-toolkit` polish and GitHub launch
+
+Added `.gitignore` and `pip freeze > requirements.txt`, verified all three CLI tools and `pytest` (`6 passed`), walked through every line of all three scripts (caught and fixed a real logic bug in `sys_check.py`: `elif` between disk and memory checks would hide memory alerts whenever disk also alerted → changed to independent `if`), wrote a bilingual `README.md`, configured GitHub SSH key on `ubuntu-lab`, and pushed my first portfolio repo: [Yti-ce/ops-toolkit](https://github.com/Yti-ce/ops-toolkit) (10 clean files, working tree clean).
+
+## Day 42 — CN-W1 review, mock interview Q&A, 7-day algorithm review
+
+**Warm-up (15 questions):** 9/15. `du -sh /var/* 2>/dev/null | sort -h` and `sed -i 's/http/https/g'` right 2× in a row; still drilling `subprocess.run`, HTTP `401/403/502/504`, `> f.log 2>&1`, and `sudo` on `nginx`/`usermod`.
+
+**Milestone verification:** Completed 4 interviewer-style follow-up questions on `ops-toolkit` (clarified `Path.resolve()`/`is_relative_to()` vs `subprocess` injection defense, `0/1/2` exit codes and `stderr` separation, hanging cron risk without `timeout`, and `pytest` regression checks) plus 90-second CN/EN project pitches.
+
+**First 7-day algorithm review (#1–#5):** Recalled approaches and complexities closed-book, then hand-coded and debugged #1 (100% first try), #2 (`not stack`), #3 (`"".join`), #4 (`set` `O(1)`, `enumerate`), and #5 (`merged[-1]` vs `intervals[-1]`). Notes: [cheatsheet.md](cheatsheet.md#python-ops-toolkit-pytest-and-logging-days-3642).
+
 ## Server Setup Handbook
 
 Phase 1 milestone, written chapter by chapter: [handbook/](handbook/README.md). **Tested on Day 28 by rebuilding the server on a fresh VM from the handbook alone** ([Appendix C](handbook/appendix-c-rebuild-test.md)). Every topic from Day 1 on has a chapter; the handbook's "Find by day" table maps each day to its section.
