@@ -672,6 +672,17 @@ HTTP message = first line + headers + blank line (`\r\n`) + body.
 | `p = Path(arg).resolve()` + `p.is_relative_to(allowed_dir)` | resolve symlinks and `../` first (prevents path traversal), then enforce a read-only directory allowlist |
 | AI script review checklist (`rm`/`chmod`/`DELETE`) | always check 3 things: ① is `$1`/var checked non-empty? ② is `"$var"` double-quoted? ③ is the scope locked (avoid unnecessary `-r`)? |
 
+## pytest, logging and GitHub repo launch (Days 40–42)
+
+| Command / Syntax | Meaning |
+|---|---|
+| `python -m pytest -v` | auto-discover `test_*.py` files and `test_*()` functions, verify with `assert` |
+| `def test_analyze(tmp_path):` | `pytest` built-in fixture that creates an isolated temp directory per test |
+| `logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")` | structured logs with timestamps & level filtering; defaults to `stderr` so `stdout` JSON stays clean |
+| `pip freeze > requirements.txt` | pin installed `.venv` dependencies for reproducible installs |
+| `git remote add origin <SSH-URL>` → `git push -u origin main` | link local repo to GitHub remote `origin` and push/track `main` |
+| HTTP `401` / `403` / `502` / `504` | `401` unauthenticated, `403` forbidden (no retry); `502` nginx cannot reach backend, `504` backend timed out (exponential backoff retry) |
+
 ## Day 14 quiz and troubleshooting
 
 Quiz 6/20 (closed book). Full record of the 5 failure scenarios: [handbook Appendix A](handbook/appendix-a-troubleshooting.md).
